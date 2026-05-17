@@ -1,0 +1,97 @@
+### GET /register - забрать CSRF для регистрации
+GET {{baseUrl}}/register
+
+> {%
+    const m = response.body.match(/name="_csrf"\s+value="([^"]+)"/);
+    if (m) {
+        client.global.set("csrf", m[1]);
+        client.log("CSRF: " + m[1])
+    }
+    client.test("Status 200", () => client.assert(response.status === 200));
+ %}
+
+### POST /register - зарегистрировать
+# @no-redirect
+POST {{baseUrl}}/register
+Content-Type: application/x-www-form-urlencoded
+
+email={{email}}&password={{password}}&fullName=Test
+User&university=КФУ&faculty=ВМК&course=2&_csrf={{csrf}}
+
+> {%
+    client.test("Регистрация OK или email занят", () => {
+        client.assert(response.status == 302, "Status " + response.status);
+        const loc = response.headers.valueOf("Location");
+        client.log("Redirect to: " + loc);
+    })
+ %}
+
+
+### GET /login - забрать CSRF для логина
+GET {{baseUrl}}/login
+
+> {%
+    const m = response.body.match(/name="_csrf"\s+value="([^"]+)"/);
+    if (m) {
+        client.global.set("csrf", m[1]);
+    }
+
+    client.log("CSRF: " + m[1]);
+ %}
+
+### POST /login - войти
+# @no-redirect
+POST {{baseUrl}}/login
+Content-Type: application/x-www-form-urlencoded
+
+email={{email}}&password={{password}}&_csrf={{csrf}}
+
+> {%
+    client.test("Login успешен (302 на /)", () => {
+        client.assert(response.status === 302, "Status " + response.status);
+        const loc = response.headers.valueOf("Location");
+        client.assert(loc && !loc.includes("error") && !loc.includes("login"),
+        "Login failed, Location: " + loc);
+    })
+ %}
+
+### GET /login снова
+GET {{baseUrl}}/login
+
+> {%
+    const m = response.body.match(/name="_csrf"\s+value="([^"]+)"/);
+
+    if (m) {
+        client.global.set("csrf", m[1]);
+        client.log("Новый CSRF: " + m[1])
+    }
+
+    const sc = response.headers.valueOf("Set-Cookie");
+    if (sc) {
+        for (const c of sc) {
+            const x = c.match(/XSRF-TOKEN=([^;]+)/);
+            if (x) {
+                client.global.set("xsrfCookie", x[1]);
+                client.log("XSRF cookie: " + x[1]);
+            }
+        }
+    }
+ %}
+
+### GET /profile - проверка что залогинены
+GET {{baseUrl}}/profile
+
+> {%
+    client.test("Залогинен", () => {
+        client.assert(response.status === 200, "Status " + response.status);
+        client.assert(!response.body.includes("Вход в систему"),
+        "Вернулась login-страница - не залогинен")
+    })
+ %}
+
+### POST /logout
+# @no-redirect
+POST  {{baseUrl}}/logout
+Content-Type: application/x-www-form-urlencoded
+
+_csrf={{csrf}}

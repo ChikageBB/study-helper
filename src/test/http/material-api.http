@@ -1,0 +1,41 @@
+### Список всех материалов
+GET {{baseUrl}}/api/materials
+Accept: application/json
+
+> {%
+    client.test("Status 200", () => client.assert(response.status === 200));
+    client.test("Массив", () => client.assert(Array.isArray(response.body)));
+
+    if (response.body.length > 0) {
+        client.global.set("materialId", response.body[0].id);
+        client.log("materialId = " + response.body[0].id);
+    } else {
+        client.log("Материалов нет, поставь materialId вручную или загрузи через /materials/upload");
+    }
+ %}
+
+### Поиск
+GET {{baseUrl}}/api/materials/{{materialId}}
+Accept: application/json
+
+> {%
+    client.test("Status 200", () => client.assert(response.status === 200));
+    client.test("Есть title", () => client.assert(response.body.title));
+%}
+
+### Несуществующий - 4xx
+GET {{baseUrl}}/api/materials/999999
+Accept: application/json
+
+> {%
+    client.test("4xx", () => client.assert(response.status >= 400 && response.status < 500));
+%}
+
+### Отзывы по материалу
+GET {{baseUrl}}/api/materials/{{materialId}}/reviews
+Accept: application/json
+
+> {%
+    client.test("Status 200", () => client.assert(response.status === 200));
+    client.test("Массив", () => client.assert(Array.isArray(response.body)));
+%}
